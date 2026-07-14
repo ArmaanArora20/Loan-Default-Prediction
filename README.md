@@ -92,10 +92,14 @@ Target Variable:
 
 ---
 
-## 🚀 Future Improvements
+## 🚀 Improvements
 
 - FastAPI REST API
+![alt text](<Screenshot 2026-07-15 013321.png>)
 - Streamlit Dashboard
+![alt text](<Screenshot 2026-07-15 013257.png>)
+- Saved Prediction
+![alt text](<Screenshot 2026-07-15 013422.png>)
 - Docker Deployment
 
 ---
