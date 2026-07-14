@@ -1,49 +1,59 @@
-from fastapi import FastAPI
-import joblib
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import StreamingResponse
 import pandas as pd
+import joblib
+from io import BytesIO
 
 app = FastAPI(
     title="Loan Default Prediction API",
-    version="1.0"
+    version="1.0.0"
 )
 
-model = joblib.load("../models/final_catboost_model.pkl")
+pipeline = joblib.load("../models/loan_default_pipeline.pkl")
 
 
 @app.get("/")
 def home():
-    return {"message": "Loan Default Prediction API is Running!"}
-
-from schemas import LoanData
+    return {
+        "message": "Loan Default Prediction API is running!"
+    }
 
 
 @app.post("/predict")
-def predict(data: LoanData):
+async def predict(file: UploadFile = File(...)):
 
-    input_df = pd.DataFrame([data.model_dump()])
+    if not file.filename.endswith(".csv"):
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a CSV file."
+        )
 
-    prediction = model.predict(input_df)[0]
+    try:
 
-    probability = model.predict_proba(input_df)[0][1]
+        df = pd.read_csv(file.file)
 
-    return {
-        "prediction": int(prediction),
-        "default_probability": round(float(probability), 4)
-    }
+        predictions = pipeline.predict(df)
+        probabilities = pipeline.predict_proba(df)[:, 1]
 
-from schemas import LoanData
+        df["Prediction"] = predictions
+        df["Default_Probability"] = probabilities
 
+        output = BytesIO()
+        df.to_csv(output, index=False)
+        output.seek(0)
 
-@app.post("/predict")
-def predict(data: LoanData):
+        return StreamingResponse(
+            output,
+            media_type="text/csv",
+            headers={
+                "Content-Disposition":
+                "attachment; filename=predictions.csv"
+            }
+        )
 
-    input_df = pd.DataFrame([data.model_dump()])
+    except Exception as e:
 
-    prediction = model.predict(input_df)[0]
-
-    probability = model.predict_proba(input_df)[0][1]
-
-    return {
-        "prediction": int(prediction),
-        "default_probability": round(float(probability), 4)
-    }
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
